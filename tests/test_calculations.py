@@ -10,7 +10,7 @@ def test_budget_999_over_one_year():
 
 
 def test_budget_9995_over_30_days():
-    assert error_budget_minutes(99.95, 30) == pytest.approx(99.0)
+    assert error_budget_minutes(99.95, 30) == pytest.approx(21.6)
 
 
 def test_budget_100_percent_is_zero():
