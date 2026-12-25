@@ -1,0 +1,16 @@
+# Send only what the image needs to the Docker build
+.git
+.github
+.venv
+_cours
+tests
+docs
+k8s
+observability
+scripts
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.coverage
+*.md
