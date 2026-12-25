@@ -1,0 +1,23 @@
+# Course PDFs and personal study notes: never published
+_cours/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Local security reports (the CI publishes them as artifacts)
+bandit-report.*
+pip-audit-report.*
+zap-report/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
