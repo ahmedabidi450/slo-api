@@ -1,0 +1,22 @@
+groups:
+  - name: High Error Rate
+    rules:
+      # The alert from the Observability course: more than 5 % of 5xx for 10 minutes.
+      - alert: HighHttpErrorRate
+        expr: sum(rate(http_requests_total{status=~"5.."}[5m])) / sum(rate(http_requests_total[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High HTTP 5xx error rate"
+          description: "More than 5% of requests are failing with 5xx for 10 minutes."
+
+      # Demo copy with short windows, so the alert fires during a live presentation.
+      - alert: HighHttpErrorRateDemo
+        expr: sum(rate(http_requests_total{status=~"5.."}[1m])) / sum(rate(http_requests_total[1m])) > 0.05
+        for: 1m
+        labels:
+          severity: demo
+        annotations:
+          summary: "DEMO - High HTTP 5xx error rate (1 minute)"
+          description: "Short-window demo version of HighHttpErrorRate: more than 5% of 5xx for 1 minute."
