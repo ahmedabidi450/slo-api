@@ -67,3 +67,11 @@ def test_debug_fail_enabled_returns_500(monkeypatch):
     monkeypatch.setenv("ENABLE_DEBUG_FAIL", "true")
     safe_client = TestClient(app, raise_server_exceptions=False)
     assert safe_client.get("/debug/fail").status_code == 500
+
+
+@pytest.mark.parametrize("path", ["/healthz", "/openapi.json", "/no-such-page", "/debug/fail"])
+def test_security_headers_on_every_response(path, monkeypatch):
+    monkeypatch.setenv("ENABLE_DEBUG_FAIL", "true")
+    response = TestClient(app, raise_server_exceptions=False).get(path)
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["Cross-Origin-Resource-Policy"] == "same-origin"

@@ -2,13 +2,12 @@
 
 import os
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
 from app.observability import TELEMETRY, setup, tracer
 
-MINUTES_PER_DAY = 1440
-DAYS_PER_YEAR = 365
+MINUTES_PER_DAY, DAYS_PER_YEAR = 1440, 365
 
 app = FastAPI(title="slo-api", version="1.0.0", telemetry=TELEMETRY)
 setup(app)
@@ -70,3 +69,10 @@ def debug_fail() -> dict:
     if os.getenv("ENABLE_DEBUG_FAIL", "false").lower() != "true":
         raise HTTPException(status_code=404, detail="Not Found")
     raise RuntimeError("deliberate failure for the observability demo")
+
+
+@app.middleware("http")  # registered last, so it wraps every response, 404 and 500 included
+async def security_headers(request: Request, call_next) -> Response:
+    response = await call_next(request)  # the two headers below answer ZAP alerts 10021 and 90004
+    response.headers.update({"X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin"})
+    return response
