@@ -49,7 +49,8 @@ jobs:
           bandit -r app
       - name: Dependency audit with pip-audit (known CVEs, not SAST)
         if: always()
-        run: pip-audit -r requirements.txt --desc --format markdown --output pip-audit-report.md && cat pip-audit-report.md
+        shell: bash # GitHub then adds "-o pipefail": a pip-audit failure is not hidden by tee
+        run: pip-audit -r requirements.txt --desc 2>&1 | tee pip-audit-report.txt
       - name: Upload SAST reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -57,7 +58,7 @@ jobs:
           name: sast-reports
           path: |
             bandit-report.txt
-            pip-audit-report.md
+            pip-audit-report.txt
 
   gitleaks:
     runs-on: ubuntu-24.04
