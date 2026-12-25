@@ -113,7 +113,7 @@ docker compose up -d --build
 | Jaeger | http://localhost:16686 → service `slo-api` | a `POST /error-budget` trace with its `compute_error_budget` span |
 | API logs | `docker compose logs api` | one JSON line per request, with the same `trace_id` as in Jaeger |
 
-`ENABLE_DEBUG_FAIL=true` is set in the Compose file only, so the traffic script can create 500 errors. Stop everything with `docker compose down`.
+Grafana needs about a minute on its first start before it answers. `ENABLE_DEBUG_FAIL=true` is set in the Compose file only, so the traffic script can create 500 errors. Stop everything with `docker compose down`.
 
 ## Deploy to Kubernetes (kind)
 
@@ -132,6 +132,8 @@ Then, in another terminal:
 ```powershell
 curl.exe -s -X POST localhost:18080/error-budget -H "Content-Type: application/json" -d '{\"slo_percent\": 99.9, \"period_days\": 365}'
 ```
+
+After rebuilding the image under the same `slo-api:local` tag, `kubectl apply` reports `unchanged`: load the image again and run `kubectl -n slo-api rollout restart deployment/slo-api` so the pods use it.
 
 Remove the cluster with `kind delete cluster --name slo-api`.
 
