@@ -12,9 +12,9 @@ coverage.xml
 htmlcov/
 
 # Local security reports (the CI publishes them as artifacts)
-bandit-report.*
-pip-audit-report.*
-zap-report/
+/bandit-report.*
+/pip-audit-report.*
+/zap-report/
 
 # Editors / OS
 .vscode/
