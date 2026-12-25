@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -31,3 +32,94 @@ jobs:
           lines=$(cat app/*.py | wc -l)
           echo "app/ contains $lines lines of Python"
           test "$lines" -lt 150
+
+  sast:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+      - name: Install scanners
+        run: pip install bandit==1.9.4 pip-audit==2.10.1
+      - name: SAST with Bandit (our code)
+        run: |
+          bandit -r app -f txt -o bandit-report.txt --exit-zero
+          cat bandit-report.txt
+          bandit -r app
+      - name: Dependency audit with pip-audit (known CVEs, not SAST)
+        if: always()
+        run: pip-audit -r requirements.txt --desc --format markdown --output pip-audit-report.md && cat pip-audit-report.md
+      - name: Upload SAST reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sast-reports
+          path: |
+            bandit-report.txt
+            pip-audit-report.md
+
+  gitleaks:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Scan the whole git history for secrets
+        run: >
+          docker run --rm -v "$PWD:/repo"
+          zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --verbose
+
+  deploy-dast:
+    needs: [lint-test, sast, gitleaks]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the image (tagged with the commit SHA)
+        run: |
+          docker build -t slo-api:${{ github.sha }} .
+          docker tag slo-api:${{ github.sha }} slo-api:local
+      - name: Create a temporary kind cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.33.0
+          node_image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+          cluster_name: ci
+      - name: Deploy to kind
+        run: |
+          kind load docker-image slo-api:local --name ci
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/
+          kubectl -n slo-api rollout status deployment/slo-api --timeout=120s
+          kubectl -n slo-api get pods -o wide
+      - name: Smoke test through the Service
+        run: |
+          kubectl -n slo-api port-forward service/slo-api 8080:80 > /tmp/port-forward.log 2>&1 &
+          sleep 3
+          curl -sf localhost:8080/healthz
+          curl -sf -X POST localhost:8080/error-budget -H "Content-Type: application/json" \
+            -d '{"slo_percent": 99.9, "period_days": 365}' | tee /tmp/smoke.json
+          grep -q '"error_budget_minutes":525.6' /tmp/smoke.json
+      - name: DAST with OWASP ZAP (API scan of the deployed app)
+        uses: zaproxy/action-api-scan@5158fe4d9d8fcc75ea204db81317cce7f9e5453d # v0.10.0
+        with:
+          target: http://localhost:8080/openapi.json
+          format: openapi
+          docker_name: zaproxy/zap-stable:2.17.1@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c
+          cmd_options: -a
+          allow_issue_writing: false
+          fail_action: true
+          artifact_name: zap-report
+      - name: Log in to Docker Hub
+        if: github.ref == 'refs/heads/main' && vars.DOCKERHUB_USERNAME != ''
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Push the tested image (main only)
+        if: github.ref == 'refs/heads/main' && vars.DOCKERHUB_USERNAME != ''
+        run: |
+          image="${{ vars.DOCKERHUB_USERNAME }}/slo-api"
+          docker tag slo-api:${{ github.sha }} "$image:${{ github.sha }}"
+          docker push "$image:${{ github.sha }}"
