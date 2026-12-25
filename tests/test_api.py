@@ -7,7 +7,13 @@ from app.main import app
 
 client = TestClient(app)
 
-RISK = {"name": "bad deploy", "ttd_minutes": 5, "ttr_minutes": 30, "frequency_per_year": 12, "users_affected_percent": 50}
+RISK = {
+    "name": "bad deploy",
+    "ttd_minutes": 5,
+    "ttr_minutes": 30,
+    "frequency_per_year": 12,
+    "users_affected_percent": 50,
+}
 
 
 def test_error_budget_ok():
