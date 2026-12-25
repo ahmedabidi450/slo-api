@@ -39,7 +39,7 @@ def test_risks_within_budget():
     response = client.post("/risks/assess", json={"slo_percent": 99.9, "risks": [RISK]})
     data = response.json()
     assert response.status_code == 200
-    assert data["total_bad_minutes_per_year"] == pytest.approx(210)
+    assert data["bad_minutes_per_year"] == pytest.approx(210)
     assert data["yearly_budget_minutes"] == pytest.approx(525.6)
     assert data["within_budget"] is True
 
@@ -55,7 +55,7 @@ def test_risks_empty_list_is_422():
 
 def test_healthz_and_readyz():
     assert client.get("/healthz").json() == {"status": "ok"}
-    assert client.get("/readyz").json() == {"status": "ready"}
+    assert client.get("/readyz").json() == {"status": "ok"}
 
 
 def test_debug_fail_disabled_by_default(monkeypatch):
