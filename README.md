@@ -29,7 +29,7 @@ The API is **stateless** (no database, nothing kept in memory), so any replica c
 ```
                          GitHub Actions (every PR and every push to main)
   lint + tests ─┐
-  Bandit + pip-audit ─┼─► build image ─► temporary kind cluster ─► smoke test ─► OWASP ZAP ─► push to Docker Hub
+  Bandit + pip-audit ─┼─► build image ─► temporary kind cluster ─► smoke test ─► OWASP ZAP ─► push to ghcr.io
   gitleaks ─────┘         (tag = commit SHA)                                                    (main only)
 
   Local run with Docker Compose                     Local run with kind (Kubernetes)
@@ -141,9 +141,19 @@ Remove the cluster with `kind delete cluster --name slo-api`.
 
 - Pipeline: [`.github/workflows/ci.yml`](.github/workflows/ci.yml), runs on every pull request and on `main`. The four jobs (`lint-test`, `sast`, `gitleaks`, `deploy-dast`) are required before a merge.
 - Security results and the reason for every accepted alert: [`docs/security.md`](docs/security.md).
-- Image: on `main`, the tested image is pushed to Docker Hub as `<dockerhub-user>/slo-api:<commit-sha>`, once the repository variable `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN` are set.
+- Image: on `main`, a separate `publish` job pushes the image that was just tested and scanned to GitHub Container Registry, tagged with the commit SHA. It is the only job with `packages: write`, and it logs in with the automatic `GITHUB_TOKEN`.
+- The image is public, no account needed:
+
+```powershell
+$sha = git rev-parse origin/main      # the image tag is the commit SHA
+docker pull "ghcr.io/ahmedabidi450/slo-api:$sha"
+docker run --rm -p 8000:8000 "ghcr.io/ahmedabidi450/slo-api:$sha"
+```
 
 ## Documentation
 
 - [Report](docs/report.md)
-- [Presentation plan](docs/presentation.md)
+- [Report (PDF)](docs/report.pdf)
+- [Slides](docs/presentation.pptx) and [presentation plan](docs/presentation.md)
+- [Security results](docs/security.md)
+- Evidence in [`docs/evidence/`](docs/evidence): [Grafana dashboard](docs/evidence/grafana-dashboard.png), [firing alert](docs/evidence/prometheus-alert.png), [Jaeger trace](docs/evidence/jaeger-trace.png), [green CI run](docs/evidence/ci-green.png), [JSON logs](docs/evidence/api-logs.jsonl), [metrics](docs/evidence/metrics.txt), [pod self-healing](docs/evidence/kubernetes-self-healing.txt), [SAST and DAST reports](docs/evidence/scans)

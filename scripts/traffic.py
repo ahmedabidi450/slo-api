@@ -28,7 +28,7 @@ def call(url: str, method: str = "GET", body: dict | None = None) -> int:
             return response.status
     except urllib.error.HTTPError as error:  # 4xx and 5xx still count as answers
         return error.code
-    except urllib.error.URLError, TimeoutError:  # no answer at all: count it, keep going
+    except OSError:  # no answer at all (refused, cut or too slow): count it, keep going
         return 0
 
 
