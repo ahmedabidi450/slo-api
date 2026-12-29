@@ -112,15 +112,38 @@ jobs:
           allow_issue_writing: false
           fail_action: true
           artifact_name: zap-report
-      - name: Log in to Docker Hub
-        if: github.ref == 'refs/heads/main' && vars.DOCKERHUB_USERNAME != ''
+      - name: Save the tested image to a file (main only)
+        if: github.ref == 'refs/heads/main'
+        run: docker save slo-api:${{ github.sha }} --output slo-api-image.tar
+      - name: Hand the image over to the publish job (main only)
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slo-api-image
+          path: slo-api-image.tar
+          retention-days: 1
+
+  publish:
+    needs: deploy-dast
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write # only this job may publish an image
+    env:
+      IMAGE: ghcr.io/ahmedabidi450/slo-api:${{ github.sha }}
+    steps:
+      - name: Get the image that was tested and scanned
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: slo-api-image
+      - name: Log in to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - name: Push the tested image (main only)
-        if: github.ref == 'refs/heads/main' && vars.DOCKERHUB_USERNAME != ''
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push the image
         run: |
-          image="${{ vars.DOCKERHUB_USERNAME }}/slo-api"
-          docker tag slo-api:${{ github.sha }} "$image:${{ github.sha }}"
-          docker push "$image:${{ github.sha }}"
+          docker load --input slo-api-image.tar
+          docker tag slo-api:${{ github.sha }} "$IMAGE"
+          docker push "$IMAGE"
