@@ -1,0 +1,27 @@
+Recorded on 2026-12-29T13:16:51Z, local kind cluster
+
+$ kubectl -n slo-api get pods        # before
+NAME                       READY   STATUS    RESTARTS   AGE
+slo-api-5f6887bffd-4dvh8   1/1     Running   0          25s
+slo-api-5f6887bffd-hdjpz   1/1     Running   0          17s
+
+$ kubectl -n slo-api delete pod slo-api-5f6887bffd-4dvh8 --wait=false
+pod "slo-api-5f6887bffd-4dvh8" deleted from slo-api namespace
+
+$ kubectl -n slo-api get pods        # about 1 second later
+NAME                       READY   STATUS        RESTARTS   AGE
+slo-api-5f6887bffd-4dvh8   1/1     Terminating   0          26s
+slo-api-5f6887bffd-7bmbg   0/1     Running       0          1s
+slo-api-5f6887bffd-hdjpz   1/1     Running       0          18s
+
+$ kubectl -n slo-api get pods        # about 15 seconds later
+NAME                       READY   STATUS    RESTARTS   AGE
+slo-api-5f6887bffd-7bmbg   1/1     Running   0          17s
+slo-api-5f6887bffd-hdjpz   1/1     Running   0          34s
+
+$ kubectl -n slo-api get service
+NAME      TYPE        CLUSTER-IP     EXTERNAL-IP   PORT(S)   AGE
+slo-api   ClusterIP   10.96.75.198   <none>        80/TCP    3d21h
+
+$ curl -X POST localhost:18080/error-budget   (through kubectl port-forward svc/slo-api 18080:80)
+{"slo_percent":99.9,"period_days":365.0,"error_budget_minutes":525.6}
