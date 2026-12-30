@@ -1,0 +1,13 @@
+# Keeps at least one pod running during a planned operation, such as a node drain.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: slo-api
+  namespace: slo-api
+  labels:
+    app: slo-api
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: slo-api
